@@ -1,14 +1,19 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const shows=[
- ['花木兰','花木兰',{西安:2},[.5,.78]],
- ['赵氏孤儿','程妻',{上海:1},[.5,.34]],
- ['雌雄','沈不疑',{北京:2,上海:2},[.40,.5]],
- ['风声','李宁玉',{上海:15,北京:6},[.48,.5]],
- ['美拉德前滩音乐节','苗梦初',{上海:1},[.5,.36]],
- ['爵妙人生','苗梦初',{上海:1},[.5,.08]],
- ['嫌疑人X的献身','花冈靖子',{上海:2},[.98,.5]]
+// 2026 MMDD dates from the annual record. June 25 and 28 follow the Shanghai cast sheet.
+const schedule=[
+ ["花木兰", "花木兰", {"西安": ["0313", "0314"]}],
+ ["赵氏孤儿", "程妻", {"上海": ["0530"]}],
+ ["雌雄", "沈不疑", {"北京": ["0613", "1213"], "上海": ["0625", "0628"]}],
+ ["风声", "李宁玉", {"上海": ["0904", "0913", "0914", "0916", "0918", "0919", "0921", "0923", "0924", "0925", "0926", "0929", "1001", "1003", "1004"], "北京": ["1025", "1028", "1101", "1103", "1104", "1108"]}],
+ ["美拉德音乐节", "苗梦初", {"上海": ["1106"]}],
+ ["爵妙人生", "苗梦初", {"上海": ["1128"]}],
+ ["嫌疑人X的献身", "花冈靖子", {"上海": ["1220", "1224"]}]
 ];
+const shows=schedule.map(([title,role,dates])=>[title,role,Object.fromEntries(
+ Object.entries(dates).map(([city,days])=>[city,days.length])
+)]);
+const annualTotal=shows.reduce((sum,[,,limits])=>sum+Object.values(limits).reduce((a,b)=>a+b,0),0);
 const key='with-quinn-2026-v1',N=shows.length,mod=n=>((n%N)+N)%N;
 let data;
 try{data=JSON.parse(localStorage.getItem(key))}catch{}
@@ -31,16 +36,16 @@ function totals(){
 function persist(){
  try{localStorage.setItem(key,JSON.stringify(records))}catch{}
  const [sum]=totals();$('summary').disabled=!sum;
- $('summary').textContent='生成海报'+(sum?' · '+sum+' 场':'');
+ $('progress').textContent='全年排期 '+annualTotal+' 场   ·   我看了 '+sum+' 场';
 }
 persist();
-const images=shows.map(([title,role,,focus],i)=>[0,1].map(side=>{
+const images=shows.map(([title,role],i)=>[0,1].map(side=>{
  const img=new Image();img.className='face';img.draggable=false;
  img.alt=title+(side?' · '+role:'');img.src='./images/'+i+side+(i===2&&!side?'.jpg':'.webp');
  img.onerror=()=>{img.onerror=null;img.src='./images/'+i+(1-side)+(i===2&&side?'.jpg':'.webp');img.dataset.failed='1'};
- const pos=side?focus:[.5,i===5?.08:i===2?.1:.5];
+ const pos=[.5,i===2&&!side?.1:.5];
  img.style.objectPosition=pos.map(v=>v*100+'%').join(' ');
- if(i===1&&side)img.style.objectPosition='50% 35%';
+
  return img;
 }));
 const stage=$('stage'),ring=$('ring'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -49,9 +54,7 @@ let offset=0,width,step,drag,frame,current=-1;
 
 let reverse=false,turn=0,turnFrame;
 const direction=()=>reverse?-1:1;
-const track=document.createElement('div');
-track.className='orbit';
-ring.append(track);
+
 function flipRing(){
  cancelAnimationFrame(turnFrame);
  move(Math.round(offset),200);
@@ -75,7 +78,7 @@ const tiles=images.map(pair=>{
  ring.append(tile);return tile;
 });
 function resize(){
- width=Math.min(stage.clientWidth*.31,stage.clientHeight*.331,300);
+ width=Math.min(stage.clientWidth*.302,stage.clientHeight*.476,300);
  step=width*1.30;
  tiles.forEach(tile=>Object.assign(tile.style,{width:width+'px',height:width*4/3+'px',left:-width/2+'px',top:-width*2/3+'px'}));
  draw();
@@ -83,18 +86,18 @@ function resize(){
 function draw(){
 
  const R=N*step/(2*Math.PI);
- // The seven stations belong to one tilted circle. A half turn on
+ // The seven stations belong to one eye-level circle. A half turn on
  // both axes keeps the selected station in front and reverses the order.
  const half=turn*Math.PI;
  stage.style.perspective=width*7+'px';
- const scale=1-.23*Math.sin(half);
- ring.style.transform='translateY('+(-width*.19)+'px) scale3d('+scale+','+scale+','+scale+') rotateX('+(half-.568)+'rad) rotateY('+half+'rad)';
- Object.assign(track.style,{width:R*2+'px',height:R*2+'px',left:-R+'px',top:-R+'px'});
+ const scale=1-.57*Math.sin(half);
+ ring.style.transform='scale3d('+scale+','+scale+','+scale+') rotateX('+half+'rad) rotateY('+half+'rad)';
+
  const index=mod(Math.round(offset));
  tiles.forEach((tile,i)=>{
   const d=mod(i-offset+N/2)-N/2,a=d*2*Math.PI/N;
   const depth=(1-Math.cos(a))/2;
-  tile.style.transform='rotateY('+a+'rad) translateZ('+R+'px) rotateX('+(half+.41*Math.cos(half)*Math.max(0,Math.cos(a)))+'rad)';
+  tile.style.transform='rotateY('+a+'rad) translateZ('+R+'px) rotateX('+half+'rad)';
   const distance=Math.abs(d);
   const focus=Math.min(1,Math.max(0,(distance-.12)/.84));
   const blur=focus*focus*(3-2*focus)*Math.min(5,width*.023)+depth*2;
@@ -189,7 +192,7 @@ function compose(ids){
  rect(0,0,1200,1600,white);
  text('With Quinn',52,141,124,700);text('2026',1148,141,115,700,ink,'right');
  text('A  Y E A R  O N  S T A G E',59,209,27,600,gray);
- text('苗梦初   /   年度观演手记',1142,209,30,500,gray,'right');
+ text('苗梦初   /   全年排期 '+annualTotal+' 场',1142,209,30,500,gray,'right');
  const layouts=[
   [],[[0,0,1088,954]],
   [[0,0,537,954],[551,0,537,954]],
@@ -205,13 +208,13 @@ function compose(ids){
  }
  ids.forEach((i,k)=>{
   const [left,top,w,h]=cells[k],x=left+56,y=top+257;
-  const img=images[i][1],[title,role,,[fx,fy]]=shows[i];
+  const img=images[i][1],[title,role]=shows[i];
   const iw=img.naturalWidth,ih=img.naturalHeight;
-  const scale=Math.min(iw*(i===1?.88:1)/w,ih*(i===1?.92:1)/h);
+  const scale=Math.min(iw/w,ih/h);
   const sw=w*scale,sh=h*scale;
-  const xFocus=[.46,.52,.445,.49,.46,.58,.81][i];
+  const xFocus=[.46,.55,.5,.53,.48,.54,.50][i];
   const sx=Math.max(0,Math.min(iw-sw,iw*xFocus-sw/2));
-  const sy=(ih-sh)*(i===3?.02:i===2?.16:i===6?.08:fy);
+  const sy=(ih-sh)*[.24,.025,.12,.015,.21,.035,.05][i];
   ctx.save();ctx.beginPath();
   if(ctx.roundRect)ctx.roundRect(x,y,w,h,18);else ctx.rect(x,y,w,h);
   ctx.clip();ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
