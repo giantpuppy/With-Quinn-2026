@@ -15,7 +15,7 @@ async function restore(){
   const saved=JSON.parse((await api.getStorage({key})).data);
   if(dirty||document.querySelector('dialog[open]'))return;
   records.forEach((row,i)=>{for(const c in row)row[c]=Math.min(shows[i][2][c],Math.max(0,parseInt(saved?.[i]?.[c])||0))});
-  persist(false);
+  persist(false);paint();renderCounts(current);
  }catch{}
 }
 """).replace('function persist(){','function persist(write=true){').replace("try{localStorage.setItem(key,JSON.stringify(records))}catch{}", """
@@ -26,7 +26,7 @@ async function restore(){
    queue=queue.then(()=>api.setStorage({key,data})).catch(()=>{});
   }
  }
-""").replace('persist();\nconst images','persist(false);restore();\nconst images').replace('set(records[i][city]);','input.value=records[i][city];minus.disabled=!records[i][city];plus.disabled=records[i][city]===max;')
+""").replace('persist();\nconst images','persist(false);restore();\nconst images')
 js+="""
 $('save').addEventListener('click',async function(){
  const tip=$('result').querySelector('p');

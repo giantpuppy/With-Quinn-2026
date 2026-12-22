@@ -26,58 +26,82 @@ function persist(){
 persist();
 const images=shows.map(([title,role,,focus],i)=>[0,1].map(side=>{
  const img=new Image();img.className='face';img.draggable=false;
- img.alt=title+(side?' · '+role:'');img.src='images/'+i+side+(i===2&&!side?'.jpg':'.webp');
+ img.alt=title+(side?' · '+role:'');img.src='./images/'+i+side+(i===2&&!side?'.jpg':'.webp');
+ img.onerror=()=>{img.onerror=null;img.src='./images/'+i+(1-side)+(i===2&&side?'.jpg':'.webp');img.dataset.failed='1'};
  const pos=side?focus:[.5,i===5?.08:i===2?.1:.5];
  img.style.objectPosition=pos.map(v=>v*100+'%').join(' ');
  if(i===1&&side)img.style.objectPosition='50% 35%';
  return img;
 }));
 const stage=$('stage'),ring=$('ring'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let offset=0,inside=false,mix=0,width,step,drag,frame,current=-1;
+
+let offset=0,width,step,drag,frame,current=-1;
+const flipped=shows.map(()=>false);
+function flip(i){
+ flipped[i]=!flipped[i];
+ const face=tiles[i].firstChild;
+ face.style.transform='rotateY('+(flipped[i]?180:0)+'deg)';
+ tiles[i].setAttribute('aria-pressed',String(flipped[i]));
+}
+
 const tiles=images.map(pair=>{
- const tile=document.createElement('div');tile.className='tile';tile.append(...pair);ring.append(tile);return tile;
+ const tile=document.createElement('div');tile.className='tile';
+ const face=document.createElement('span');face.className='sides';
+ face.append(...pair);tile.append(face);
+ tile.setAttribute('role','button');tile.setAttribute('aria-label',pair[0].alt+' 翻面');
+ tile.setAttribute('aria-pressed','false');
+ tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip(current)}};
+ ring.append(tile);return tile;
 });
 function resize(){
- width=Math.min(stage.clientWidth*.36,stage.clientHeight*.51,300);
+ width=Math.min(stage.clientWidth*.382,stage.clientHeight*.53,300);
  step=width*1.18;
  tiles.forEach(tile=>Object.assign(tile.style,{width:width+'px',height:width*4/3+'px',left:-width/2+'px',top:-width*2/3+'px'}));
  draw();
 }
 function draw(){
- const R=N*step/(2*Math.PI),bend=2*mix-1,P=width*(5.4-3.5*mix);
- stage.style.perspective=P+'px';
+
+ const R=N*step/(2*Math.PI);
+ stage.style.perspective=width*5.4+'px';
+ const index=mod(Math.round(offset));
  tiles.forEach((tile,i)=>{
-  const d=mod(i-offset+N/2)-N/2,a=d*2*Math.PI/N*bend;
-  const x=Math.abs(bend)<.001?d*step:R*Math.sin(a)/bend;
-  const z=Math.abs(bend)<.001?0:R*(1-Math.cos(a))/bend;
-  const back=(1-Math.cos(a))/2,depth=back*(1-mix);
-  const flip=Math.min(1,Math.max(0,mix*1.35-Math.abs(d)*.1));
-  tile.style.transform='translate3d('+x+'px,'+(width*(.19*(1-mix)-depth*.87))+'px,'+z+'px) rotateY('+(-a+Math.PI*flip)+'rad)';
-  const fade=Math.max(0,Math.min(1,(Math.abs(d)-1.25)*2))*mix;
-  tile.style.visibility=z>P*.78||fade>.999?'hidden':'visible';
-  for(const img of tile.children){
-   img.style.filter='blur('+depth*2.8+'px)';
-   img.style.opacity=(1-.48*depth)*(1-fade);
+  const d=mod(i-offset+N/2)-N/2,a=d*2*Math.PI/N;
+  const depth=(1-Math.cos(a))/2;
+  const x=R*Math.sin(a),z=-2*R*depth;
+  tile.style.transform='translate3d('+x+'px,'+width*(.215-depth*.9)+'px,'+z+'px) rotateY('+a+'rad)';
+  const distance=Math.abs(d);
+  const focus=Math.min(1,Math.max(0,(distance-.12)/.84));
+  const blur=focus*focus*(3-2*focus)*Math.min(5,width*.023)+depth*2;
+  tile.tabIndex=i===index?0:-1;
+  for(const img of tile.firstChild.children){
+   img.style.setProperty('--blur',blur.toFixed(2)+'px');
+   img.style.opacity=1-.52*depth;
   }
  });
- const index=mod(Math.round(offset));
- if(index!==current){current=index;$('name').textContent=shows[index][0];$('page').textContent='0'+(index+1)+' / 07'}
+ if(index!==current){
+  current=index;
+  $('name').textContent=shows[index][0];
+  $('page').textContent='0'+(index+1)+' / 07';
+  $('role').textContent=shows[index][1];
+  renderCounts(index);
+ }
 }
+function paint(){
+ tiles.forEach((tile,i)=>tile.classList.toggle('lit',count(i)>0));
+}
+paint();
 function move(end,ms=560){
  cancelAnimationFrame(frame);
- const start=performance.now(),from=offset,old=mix,target=+inside;
+ const start=performance.now(),from=offset;
  function tick(now){
   const t=reduce?1:Math.min(1,(now-start)/ms);
   offset=from+(end-from)*(1-(1-t)**3);
-  mix=old+(target-old)*t*t*(3-2*t);draw();
+  draw();
   if(t<1)frame=requestAnimationFrame(tick);
  }
  frame=requestAnimationFrame(tick);
 }
 new ResizeObserver(resize).observe(stage);resize();
-for(const id of ['outer','inner'])$(id).onclick=()=>{
- inside=id==='inner';$('outer').setAttribute('aria-pressed',!inside);$('inner').setAttribute('aria-pressed',inside);move(Math.round(offset),1050);
-};
 $('prev').onclick=()=>move(Math.round(offset)-1);
 $('next').onclick=()=>move(Math.round(offset)+1);
 stage.onpointerdown=e=>{
@@ -95,27 +119,23 @@ stage.onpointermove=e=>{
 stage.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return;
  const {i,moved,v,t}=drag;drag=null;
- if(!moved&&i>=0){move(offset+mod(i-offset+3.5)-3.5);openShow(i);return}
+ if(!moved){const pick=i<0?current:i;move(offset+mod(pick-offset+3.5)-3.5);flip(pick);return}
  const glide=e.timeStamp-t<90?Math.max(-3,Math.min(3,v*260/step)):0;
  move(Math.round(offset-glide),Math.min(1100,460+Math.abs(glide)*180));
 };
 stage.onpointercancel=()=>{drag=null;move(Math.round(offset))};
 document.onkeydown=e=>{
- if(document.querySelector('dialog[open]'))return;
+ if(document.querySelector('dialog[open]')||e.target.tagName==='INPUT')return;
  if(e.key==='ArrowLeft')$('prev').click();
  if(e.key==='ArrowRight')$('next').click();
- if(e.key==='Enter'&&e.target===document.body)openShow(current);
+ if(e.key==='Enter'&&e.target===document.body)flip(current);
 };
 for(const dialog of document.querySelectorAll('dialog')){
  dialog.querySelector('.close').onclick=()=>dialog.close();
  dialog.onclick=e=>{const r=dialog.getBoundingClientRect();if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close()};
 }
-function openShow(i){
- const [title,role,limits]=shows[i];let side=inside;
- $('card').replaceChildren(...images[i].map(im=>im.cloneNode()));
- function turn(){$('card').style.transform='rotateY('+(side?180:0)+'deg)'}
- turn();$('flip').onclick=()=>{side=!side;turn()};
- $('work').textContent=title;$('role').textContent=role;
+function renderCounts(i){
+ const limits=shows[i][2];
  $('counts').replaceChildren();
  for(const [city,max] of Object.entries(limits)){
   const row=document.createElement('div');row.className='counter';
@@ -123,24 +143,21 @@ function openShow(i){
   const [,minus,input,plus]=row.children;
   function set(n,blank=false){
    const x=records[i][city]=Math.max(0,Math.min(max,Math.trunc(+n)||0));
-   input.value=blank?'':x;minus.disabled=!x;plus.disabled=x===max;persist();
+   input.value=blank?'':x;minus.disabled=!x;plus.disabled=x===max;persist();paint();
   }
   input.onfocus=()=>input.select();input.oninput=()=>set(input.value,input.value==='');
   input.onblur=()=>set(input.value);minus.onclick=()=>set(records[i][city]-1);plus.onclick=()=>set(records[i][city]+1);
-  set(records[i][city]);$('counts').append(row);
+  input.value=records[i][city];minus.disabled=!records[i][city];plus.disabled=records[i][city]===max;$('counts').append(row);
  }
- $('detail').showModal();
 }
-$('done').onclick=()=>$('detail').close();
-$('detail').onclose=()=>{if($('report').open)report()};
 function report(){
  const [sum,cities,works]=totals();
- $('total').textContent=sum?sum+' 场演出 · '+cities+' 座城市 · '+works+' 部作品':'点选看过的作品，填写观演场次';
+ $('total').textContent=sum?sum+' 场演出 · '+cities+' 座城市 · '+works+' 部作品':'点选作品，回到圆环填写场次';
  $('list').replaceChildren();$('make').disabled=!sum;
  shows.forEach(([title],i)=>{
   const b=document.createElement('button');b.className='entry';
   b.innerHTML='<img alt="" src="'+images[i][1].src+'"><span>'+title+'</span><b>'+(count(i)?count(i)+' 场':'添加')+'</b><i class="'+(count(i)?'checked':'')+'">✓</i>';
-  b.onclick=()=>openShow(i);$('list').append(b);
+  b.onclick=()=>{$('report').close();move(offset+mod(i-offset+3.5)-3.5);};$('list').append(b);
  });
 }
 $('summary').onclick=()=>{report();$('report').showModal()};
@@ -181,7 +198,7 @@ $('make').onclick=async()=>{
  if(!ids.length)return;
  $('make').disabled=true;
  try{
-  await Promise.all(ids.map(i=>images[i][1].decode()));
+  await Promise.all(ids.map(i=>images[i][1].decode()));if(ids.some(i=>images[i][1].dataset.failed))throw Error('missing image');
   $('save').href=$('poster').src=compose(ids);
   $('result').showModal();
  }catch{$('total').textContent='图片加载失败，请重试'}
