@@ -48,8 +48,8 @@ p{color:var(--muted);font-size:13px;line-height:1.5}
 dialog{border:1px solid #eed6ae24;border-radius:22px;width:min(94vw,440px);max-width:none;padding:38px 14px 16px;max-height:calc(100dvh - var(--top) - var(--bottom));margin:auto;inset:var(--top) 0 var(--bottom);color:inherit;background:#141210}
 dialog::backdrop{background:#030201b8;backdrop-filter:blur(12px)}
 .close{position:absolute;top:5px;right:7px;z-index:3;font-size:21px;width:30px;height:30px}
-#poster{width:100%;max-height:max(130px,calc(100dvh - var(--top) - var(--bottom) - 211px));object-fit:contain;display:block;margin:0 auto 10px}
-.sign{font-size:14px;display:flex;align-items:center;gap:14px;margin:8px 4px 10px}
+#poster{width:100%;max-height:max(130px,calc(100dvh - var(--top) - var(--bottom) - 257px));object-fit:contain;display:block;margin:0 auto 10px}
+.sign{font-size:14px;display:flex;align-items:center;gap:14px;margin:2px 4px 4px}
 .sign input{padding:10px 12px;flex:1;min-width:0;text-align:left}
 #save{margin-top:8px;letter-spacing:0;font-weight:400}
 @media(min-width:700px){:root{--top:max(34px,env(safe-area-inset-top))}section{width:min(100%,1120px);margin:auto;height:100%}main{background:radial-gradient(ellipse 510px 42% at 50% 42%,#443421,transparent),#060606}}
@@ -61,3 +61,7 @@ dialog::backdrop{background:#030201b8;backdrop-filter:blur(12px)}
  header p{margin-top:4px}
 }
 @media(prefers-reduced-motion:reduce){.sides,.face img,.face:after{transition:none}}
+
+#limit{font-size:12px;font-variant-numeric:tabular-nums;color:var(--gold)}
+.sign input{padding:8px 0}
+dialog{overflow:auto}

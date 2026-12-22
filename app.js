@@ -81,15 +81,15 @@ const tiles=images.map((pair,i)=>{
  ring.append(tile);return tile;
 });
 function resize(){
- width=Math.min(stage.clientWidth*.342,stage.clientHeight*.435,270);
- step=width*1.06;
+ width=Math.min(stage.clientWidth*.369,stage.clientHeight*.36,218);
+ step=width*1.02;
  tiles.forEach(tile=>Object.assign(tile.style,{width:width+'px',height:width*4/3+'px',left:-width/2+'px',top:-width*2/3+'px'}));
  draw();
 }
 function draw(){
 
  const R=N*step/(2*Math.PI);
- stage.style.perspective=width*3.6+'px';
+ stage.style.perspective=width*2.45+'px';
  const index=mod(Math.round(offset));
  tiles.forEach((tile,i)=>{
   const d=mod(i-offset+N/2)-N/2,a=d*2*Math.PI/N;
@@ -186,9 +186,16 @@ function compose(ids){
  const glow=ctx.createRadialGradient(230,380,0,230,380,1160);
  glow.addColorStop(0,'#382b1c');glow.addColorStop(.56,'#18140f');glow.addColorStop(1,'#080807');
  rect(0,0,1200,1600,glow);
- text('With Quinn',52,141,124,700);text('2026',1148,141,115,500,gray,'right');
- text('A  Y E A R  O N  S T A G E',59,209,27,600,gray);
- text('苗梦初   /   全年排期 '+annualTotal+' 场',1142,209,30,500,gray,'right');
+ const signature=$('signature').value.trim();
+ const heading=(signature?signature+' with':'With')+' Quinn 2026 on stage';
+ let size=76;
+ do{
+  ctx.font='italic '+size+'px Georgia,"Times New Roman","PingFang SC",serif';
+  if(ctx.measureText(heading).width<=1080)break;
+  size-=2;
+ }while(size>=32);
+ ctx.fillStyle=gray;
+ ctx.fillText(heading,56,116,1088);
  const layouts=[
   [],[[0,0,1088,954]],
   [[0,0,537,954],[551,0,537,954]],
@@ -203,7 +210,7 @@ function compose(ids){
   });
  }
  ids.forEach((i,k)=>{
-  const [left,top,w,h]=cells[k],x=left+56,y=top+257;
+  const [left,top,w,h]=cells[k],x=left+56,y=top+176;
   const img=images[i][1],[title,role]=shows[i];
   const iw=img.naturalWidth,ih=img.naturalHeight;
   const scale=Math.min(iw/w,ih/h);
@@ -214,13 +221,7 @@ function compose(ids){
   ctx.save();ctx.beginPath();
   if(ctx.roundRect)ctx.roundRect(x,y,w,h,18);else ctx.rect(x,y,w,h);
   ctx.clip();
-  if(i===1){
-   // Show the entire source, extending only its background into spare space.
-   const fit=Math.min(w/iw,h/ih),dw=iw*fit,dh=ih*fit;
-   ctx.save();ctx.filter='blur(24px) brightness(45%)';
-   ctx.drawImage(img,sx,sy,sw,sh,x-24,y-24,w+48,h+48);ctx.restore();
-   ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
-  }else ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+  ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
   const bottom=y+h,fade=ctx.createLinearGradient(0,bottom-Math.min(310,h*.45),0,bottom);
   fade.addColorStop(0,'rgba(0,0,0,0)');fade.addColorStop(1,'rgba(0,0,0,.85)');
   rect(x,y,w,h,fade);
@@ -229,22 +230,41 @@ function compose(ids){
   text(role+'  /  '+count(i)+' 场',x+pad,bottom-(bigger?34:20),bigger?32:25,500,white,'left',w-2*pad);
   ctx.restore();
  });
- text('这一年，我和苗梦初相遇了 '+sum+' 次',54,1324,61,600);
- text('一起走过 '+cities+' 座城市，见证 '+works+' 部作品的现场。',57,1395,40,400,gray);
- rect(56,1453,1088,2,'#554736');
- const signature=$('signature').value.trim();
- text(signature||'我的观演手记',56,1541,signature?44:36,600,ink,'left',740);
- text('WITH QUINN   /   26',1144,1538,28,600,gray,'right',340);
+ const wish=$('wish').value.trim();
+ const baseline=wish?1240:1305;
+ text('这一年，和苗梦初相见了 '+sum+' 次',56,baseline,62,600);
+ text('一起走过了 '+cities+' 座城市，见证了 '+works+' 部作品的现场',56,baseline+80,41,400,gray);
+ if(wish){
+  const chars=Array.from(wish);
+  const lines=[wish];
+  if(chars.length>19){
+   let cut=Math.ceil(chars.length/2);
+   for(let j=8;j<chars.length-5;j++){
+    if('，。！？、；：,'.includes(chars[j])){cut=j+1;break}
+   }
+   while('，。！？、；：,'.includes(chars[cut])&&cut<18)cut++;
+   lines.splice(0,1,chars.slice(0,cut).join(''),chars.slice(cut).join(''));
+  }
+  lines.forEach((line,i)=>text((i?'':'“')+line+(i===lines.length-1?'”':''),56,1441+i*66,48,400,ink));
+ }
  return canvas.toDataURL('image/png');
 }
 let selected=[];
 function refreshPoster(){
  $('save').href=$('poster').src=compose(selected);
 }
-$('signature').oninput=()=>{
+function updateMessage(event){
+ if(event.isComposing)return;
+ const wish=$('wish');
+ const chars=Array.from(wish.value).slice(0,25);
+ if(wish.value!==chars.join(''))wish.value=chars.join('');
+ $('limit').textContent=chars.length+'/25';
  refreshPoster();
- $('result').querySelector('p').textContent='署名已同步至海报';
-};
+}
+for(const field of [$('signature'),$('wish')]){
+ field.oninput=updateMessage;
+ field.oncompositionend=updateMessage;
+}
 $('summary').onclick=async()=>{
  selected=shows.map((_,i)=>i).filter(count);
  if(!selected.length)return;
