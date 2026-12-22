@@ -40,7 +40,7 @@ function persist(){
 }
 persist();
 const images=shows.map(([title,role],i)=>[0,1].map(side=>{
- const img=new Image();img.className='face';img.draggable=false;
+ const img=new Image();img.className=i===1&&side?'face zhao':'face';img.draggable=false;
  img.alt=title+(side?' · '+role:'');img.src='./images/'+i+side+(i===2&&!side?'.jpg':'.webp');
  img.onerror=()=>{img.onerror=null;img.src='./images/'+i+(1-side)+(i===2&&side?'.jpg':'.webp');img.dataset.failed='1'};
  const pos=[.5,i===2&&!side?.1:.5];
@@ -78,8 +78,8 @@ const tiles=images.map(pair=>{
  ring.append(tile);return tile;
 });
 function resize(){
- width=Math.min(stage.clientWidth*.302,stage.clientHeight*.476,300);
- step=width*1.30;
+ width=Math.min(stage.clientWidth*.568,stage.clientHeight*.552,320);
+ step=width*1.135;
  tiles.forEach(tile=>Object.assign(tile.style,{width:width+'px',height:width*4/3+'px',left:-width/2+'px',top:-width*2/3+'px'}));
  draw();
 }
@@ -104,7 +104,7 @@ function draw(){
 
   for(const img of tile.firstChild.children){
    img.style.setProperty('--blur',blur.toFixed(2)+'px');
-   img.style.opacity=1-.52*depth;
+   img.style.opacity=1-.72*depth-.13*focus;
   }
  });
  if(index!==current){
@@ -183,14 +183,16 @@ function renderCounts(i){
 function compose(ids){
  const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1600;
  const ctx=canvas.getContext('2d'),[sum,cities,works]=totals();
- const ink='#151518',gray='#67686f',white='#fff';
+ const ink='#faf5ec',gray='#e8cda3',white='#fff';
  function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
  function text(s,x,y,size,weight=500,color=ink,align='left',limit=1080){
   ctx.fillStyle=color;ctx.font=weight+' '+size+'px "Helvetica Neue",Arial,"PingFang SC",sans-serif';
   ctx.textAlign=align;ctx.fillText(s,x,y,limit);
  }
- rect(0,0,1200,1600,white);
- text('With Quinn',52,141,124,700);text('2026',1148,141,115,700,ink,'right');
+ const glow=ctx.createRadialGradient(230,380,0,230,380,1160);
+ glow.addColorStop(0,'#382b1c');glow.addColorStop(.56,'#18140f');glow.addColorStop(1,'#080807');
+ rect(0,0,1200,1600,glow);
+ text('With Quinn',52,141,124,700);text('2026',1148,141,115,500,gray,'right');
  text('A  Y E A R  O N  S T A G E',59,209,27,600,gray);
  text('苗梦初   /   全年排期 '+annualTotal+' 场',1142,209,30,500,gray,'right');
  const layouts=[
@@ -217,7 +219,14 @@ function compose(ids){
   const sy=(ih-sh)*[.24,.025,.12,.015,.21,.035,.05][i];
   ctx.save();ctx.beginPath();
   if(ctx.roundRect)ctx.roundRect(x,y,w,h,18);else ctx.rect(x,y,w,h);
-  ctx.clip();ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+  ctx.clip();
+  if(i===1){
+   // Show the entire source, extending only its background into spare space.
+   const fit=Math.min(w/iw,h/ih),dw=iw*fit,dh=ih*fit;
+   ctx.save();ctx.filter='blur(24px) brightness(45%)';
+   ctx.drawImage(img,sx,sy,sw,sh,x-24,y-24,w+48,h+48);ctx.restore();
+   ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+  }else ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
   const bottom=y+h,fade=ctx.createLinearGradient(0,bottom-Math.min(310,h*.45),0,bottom);
   fade.addColorStop(0,'rgba(0,0,0,0)');fade.addColorStop(1,'rgba(0,0,0,.85)');
   rect(x,y,w,h,fade);
@@ -228,7 +237,7 @@ function compose(ids){
  });
  text('这一年，我和苗梦初相遇了 '+sum+' 次',54,1324,61,600);
  text('一起走过 '+cities+' 座城市，见证 '+works+' 部作品的现场。',57,1395,40,400,gray);
- rect(56,1453,1088,2,'#c9c9cc');
+ rect(56,1453,1088,2,'#554736');
  const signature=$('signature').value.trim();
  text(signature||'我的观演手记',56,1541,signature?44:36,600,ink,'left',740);
  text('WITH QUINN   /   26',1144,1538,28,600,gray,'right',340);
