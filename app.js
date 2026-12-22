@@ -40,7 +40,7 @@ function persist(){
 }
 persist();
 const images=shows.map(([title,role],i)=>[0,1].map(side=>{
- const img=new Image();img.className=i===1&&side?'face zhao':'face';img.draggable=false;
+ const img=new Image();img.draggable=false;
  img.alt=title+(side?' · '+role:'');img.src='./images/'+i+side+'.webp';
  img.onerror=()=>{img.onerror=null;img.src='./images/'+i+(1-side)+'.webp';img.dataset.failed='1'};
  const pos=[.5,i===2&&!side?.1:.5];
@@ -52,29 +52,32 @@ const stage=$('stage'),ring=$('ring'),reduce=matchMedia('(prefers-reduced-motion
 
 let offset=0,width,step,drag,frame,current=-1;
 
-let reverse=false,turn=0,turnFrame;
-const direction=()=>reverse?-1:1;
-
+let reverse=false;
 function flipRing(){
- cancelAnimationFrame(turnFrame);
- move(Math.round(offset),200);
+ const front=Math.round(offset);
+ if(offset!==front)move(front,200);
+ else cancelAnimationFrame(frame);
  reverse=!reverse;
  stage.setAttribute('aria-pressed',String(reverse));
  stage.setAttribute('aria-label',reverse?'当前为剧照，轻点整环切换海报':'当前为海报，轻点整环切换剧照');
- const start=performance.now(),from=turn,to=Number(reverse);
- function animate(now){
-  const t=reduce?1:Math.min(1,(now-start)/Math.max(220,880*Math.abs(to-from)));
-  turn=from+(to-from)*(.5-.5*Math.cos(t*Math.PI));
-  draw();
-  if(t<1)turnFrame=requestAnimationFrame(animate);
- }
- turnFrame=requestAnimationFrame(animate);
+ // The camera stays fixed. Each pair of neighbours follows the centre.
+ tiles.forEach((tile,i)=>{
+  const lag=Math.abs(mod(i-front+N/2)-N/2);
+  const sides=tile.firstChild;
+  sides.style.transitionDelay=reduce?'0ms':lag*105+'ms';
+  sides.style.transform=reverse?'rotateY(180deg)':'rotateY(0deg)';
+ });
 }
 stage.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)flipRing()}};
-const tiles=images.map(pair=>{
+const tiles=images.map((pair,i)=>{
  const tile=document.createElement('div');tile.className='tile';
  const face=document.createElement('span');face.className='sides';
- face.append(...pair);tile.append(face);
+ pair.forEach((img,side)=>{
+  const panel=document.createElement('span');
+  panel.className=i===1&&side?'face zhao':'face';
+  panel.append(img);face.append(panel);
+ });
+ tile.append(face);
  ring.append(tile);return tile;
 });
 function resize(){
@@ -86,25 +89,19 @@ function resize(){
 function draw(){
 
  const R=N*step/(2*Math.PI);
- // The seven stations belong to one eye-level circle. A half turn on
- // both axes keeps the selected station in front and reverses the order.
- const half=turn*Math.PI;
  stage.style.perspective=width*7+'px';
- const scale=1-.57*Math.sin(half);
- ring.style.transform='scale3d('+scale+','+scale+','+scale+') rotateX('+half+'rad) rotateY('+half+'rad)';
-
  const index=mod(Math.round(offset));
  tiles.forEach((tile,i)=>{
   const d=mod(i-offset+N/2)-N/2,a=d*2*Math.PI/N;
   const depth=(1-Math.cos(a))/2;
-  tile.style.transform='rotateY('+a+'rad) translateZ('+R+'px) rotateX('+half+'rad)';
+  tile.style.transform='rotateY('+a+'rad) translateZ('+R+'px)';
   const distance=Math.abs(d);
   const focus=Math.min(1,Math.max(0,(distance-.12)/.84));
   const blur=focus*focus*(3-2*focus)*Math.min(5,width*.023)+depth*2;
 
-  for(const img of tile.firstChild.children){
-   img.style.setProperty('--blur',blur.toFixed(2)+'px');
-   img.style.opacity=1-.72*depth-.13*focus;
+  for(const panel of tile.firstChild.children){
+   panel.style.setProperty('--blur',blur.toFixed(2)+'px');
+   panel.style.opacity=1-.72*depth-.13*focus;
   }
  });
  if(index!==current){
@@ -131,8 +128,8 @@ function move(end,ms=560){
  frame=requestAnimationFrame(tick);
 }
 new ResizeObserver(resize).observe(stage);resize();
-$('prev').onclick=()=>move(Math.round(offset)-direction());
-$('next').onclick=()=>move(Math.round(offset)+direction());
+$('prev').onclick=()=>move(Math.round(offset)-1);
+$('next').onclick=()=>move(Math.round(offset)+1);
 stage.onpointerdown=e=>{
  if(drag||e.button!==0)return;
  cancelAnimationFrame(frame);stage.setPointerCapture(e.pointerId);
@@ -140,7 +137,7 @@ stage.onpointerdown=e=>{
 };
 stage.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return;
- const dx=e.clientX-drag.x;offset-=direction()*dx/step;
+ const dx=e.clientX-drag.x;offset-=dx/step;
  if(Math.abs(e.clientX-drag.origin)>5)drag.moved=true;
  drag.v=.35*drag.v+.65*dx/Math.max(8,e.timeStamp-drag.t);
  drag.x=e.clientX;drag.t=e.timeStamp;draw();
@@ -150,7 +147,7 @@ stage.onpointerup=e=>{
  const {moved,v,t}=drag;drag=null;
  if(!moved){flipRing();return}
  const glide=e.timeStamp-t<90?Math.max(-3,Math.min(3,v*260/step)):0;
- move(Math.round(offset-direction()*glide),Math.min(1100,460+Math.abs(glide)*180));
+ move(Math.round(offset-glide),Math.min(1100,460+Math.abs(glide)*180));
 };
 stage.onpointercancel=()=>{drag=null;move(Math.round(offset))};
 document.onkeydown=e=>{

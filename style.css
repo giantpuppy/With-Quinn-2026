@@ -19,11 +19,15 @@ section:before{content:"";position:absolute;inset:6% 0;background:radial-gradien
 .tile,.sides{display:block;transform-style:preserve-3d}
 .tile{position:absolute;cursor:pointer}
 .sides{width:100%;height:100%;position:relative;pointer-events:none}
-.face{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:5.2%/3.9%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 0 0 1px #ffe6c12e,0 8px 24px #0006;pointer-events:none;--gray:1;filter:grayscale(var(--gray)) blur(var(--blur,0px));transition:--gray .4s}
-.face+img{transform:rotateY(180deg)}
-.face.zhao{height:auto;aspect-ratio:690/843;top:50%;bottom:auto;transform:translateY(-50%) rotateY(180deg);object-fit:contain}
-@property --gray{syntax:"<number>";inherits:false;initial-value:1}
-.lit .face{--gray:0}
+.sides{transform:rotateY(0deg);transition:transform 860ms cubic-bezier(.3,0,.6,1)}
+.face{position:absolute;inset:0;overflow:hidden;border-radius:5.2%/3.9%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 0 0 1px #ffe6c12e,0 8px 24px #0006;pointer-events:none;filter:blur(var(--blur,0px))}
+.face+.face{transform:rotateY(180deg)}
+.face.zhao{aspect-ratio:690/843;top:50%;bottom:auto;transform:translateY(-50%) rotateY(180deg)}
+.face img{display:block;width:100%;height:100%;object-fit:cover;filter:blur(clamp(6px,2.3vw,11px)) saturate(1.1);transform:scale(1.16);transition:filter .45s ease,transform .45s ease}
+.zhao img{object-fit:contain}
+.face:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,#fff7e932,#fffaf30b 48%,#e8cda322);box-shadow:inset 0 0 0 1px #fff5dd50,inset 0 0 18px #fff8e922;transition:opacity .42s}
+.lit .face img{filter:none;transform:none}
+.lit .face:after{opacity:0}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 footer{margin:0 auto;width:min(86vw,388px);display:flex;flex-direction:column;align-items:center}
 .row{display:grid;width:100%;grid-template-columns:42px 1fr 42px;align-items:center}
@@ -50,7 +54,7 @@ dialog::backdrop{background:#030201b8;backdrop-filter:blur(12px)}
 #save{margin-top:8px;letter-spacing:0;font-weight:400}
 @media(min-width:700px){:root{--top:max(34px,env(safe-area-inset-top))}section{width:min(100%,1120px);margin:auto;height:100%}main{background:radial-gradient(ellipse 510px 42% at 50% 42%,#443421,transparent),#060606}}
 @media(max-height:780px){#counts{margin:5px auto 3px}.counter{min-height:44px}.primary{padding:11px 0;margin-top:9px}h2{margin:1px 0}header p{margin-top:4px}#hint{margin-top:2px}}
-@media(prefers-reduced-motion:reduce){.face{transition:none}}
+@media(prefers-reduced-motion:reduce){.sides,.face img,.face:after{transition:none}}
 
 /* Reserve the former single-city footer height so a second city never moves the ring. */
 footer{height:calc(220px + clamp(28.56px,4.012vh,36.72px));justify-content:center}
