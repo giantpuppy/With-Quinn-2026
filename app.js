@@ -41,8 +41,8 @@ function persist(){
 persist();
 const images=shows.map(([title,role],i)=>[0,1].map(side=>{
  const img=new Image();img.className=i===1&&side?'face zhao':'face';img.draggable=false;
- img.alt=title+(side?' · '+role:'');img.src='./images/'+i+side+(i===2&&!side?'.jpg':'.webp');
- img.onerror=()=>{img.onerror=null;img.src='./images/'+i+(1-side)+(i===2&&side?'.jpg':'.webp');img.dataset.failed='1'};
+ img.alt=title+(side?' · '+role:'');img.src='./images/'+i+side+'.webp';
+ img.onerror=()=>{img.onerror=null;img.src='./images/'+i+(1-side)+'.webp';img.dataset.failed='1'};
  const pos=[.5,i===2&&!side?.1:.5];
  img.style.objectPosition=pos.map(v=>v*100+'%').join(' ');
 

@@ -6,7 +6,7 @@ body,button,input,a{font:16px -apple-system,BlinkMacSystemFont,"Helvetica Neue",
 button,a{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation;text-decoration:none}
 button:active,a:active{opacity:.7}
 button:disabled{opacity:.37;cursor:default}
-main{height:100vh;height:100dvh;min-height:610px;padding:var(--top) 0 var(--bottom);display:grid;grid-template-rows:auto minmax(168px,1fr) auto;overflow:hidden;user-select:none;background:radial-gradient(ellipse 58% 34% at 50% 42%,#edc58c27,transparent 88%),radial-gradient(ellipse 58% 34% at 10% 24%,#d7ad6816,transparent),radial-gradient(ellipse 68% 32% at 92% 57%,#f3cf9012,transparent),#060606}
+main{height:100vh;height:100dvh;min-height:568px;padding:var(--top) 0 var(--bottom);display:grid;grid-template-rows:auto minmax(168px,1fr) auto;overflow:hidden;user-select:none;background:radial-gradient(ellipse 58% 34% at 50% 42%,#edc58c27,transparent 88%),radial-gradient(ellipse 58% 34% at 10% 24%,#d7ad6816,transparent),radial-gradient(ellipse 68% 32% at 92% 57%,#f3cf9012,transparent),#060606}
 header{padding-bottom:4px}
 h1{font-size:clamp(29px,min(9vw,4.65vh),52px);line-height:1.15;font-weight:600;letter-spacing:-.055em}
 h1 span{font-weight:400;color:var(--gold);letter-spacing:-.045em}
@@ -51,3 +51,35 @@ dialog::backdrop{background:#030201b8;backdrop-filter:blur(12px)}
 @media(min-width:700px){:root{--top:max(34px,env(safe-area-inset-top))}section{width:min(100%,1120px);margin:auto;height:100%}main{background:radial-gradient(ellipse 510px 42% at 50% 42%,#443421,transparent),#060606}}
 @media(max-height:780px){#counts{margin:5px auto 3px}.counter{min-height:44px}.primary{padding:11px 0;margin-top:9px}h2{margin:1px 0}header p{margin-top:4px}#hint{margin-top:2px}}
 @media(prefers-reduced-motion:reduce){.face{transition:none}}
+
+/* Reserve the former single-city footer height so a second city never moves the ring. */
+footer{height:calc(220px + clamp(28.56px,4.012vh,36.72px));justify-content:center}
+footer h2{font-size:clamp(18px,2.4vh,21px);line-height:1.25;margin:2px 0}
+#role,#progress,.counter em{font-size:12px}
+#counts{margin:7px auto 5px}
+.counter{font-size:13px;min-height:41px;gap:8px}
+.counter input{font-size:14px;height:31px;width:40px}
+.counter button{font-size:18px}
+#hint{line-height:1.35;margin:3px 0 0}
+#summary{font-size:14px;line-height:20px;padding:12px 0;margin-top:10px}
+@media(max-height:780px){
+ footer{height:calc(183px + clamp(28.56px,4.012vh,36.72px))}
+ footer h2{margin:1px 0}
+ #counts{margin:4px auto 3px}
+ .counter{min-height:37px}
+ #hint{margin-top:1px}
+ #summary{padding:9px 0;margin-top:6px}
+}
+@media(max-height:609px){
+ footer{height:169.56px;width:min(94vw,388px)}
+ #page,footer h2{display:inline-block;vertical-align:middle}
+ #page{margin-right:6px;letter-spacing:.05em}
+ footer h2{font-size:17px}
+ #counts{display:flex;gap:8px}
+ .counter{min-width:0;min-height:40px}
+ .counter:not(:only-child){gap:2px}
+ .counter:not(:only-child) em{display:block;margin:0;white-space:nowrap}
+ .counter:not(:only-child) button{width:32px;height:34px}
+ .counter:not(:only-child) input{width:30px}
+ #summary{margin-top:4px}
+}
