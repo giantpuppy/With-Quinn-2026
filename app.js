@@ -39,10 +39,18 @@ function persist(){
  $('progress').textContent=sum+'/'+annualTotal;
 }
 persist();
+const assets=typeof embedded==='undefined'?{}:embedded;
 const images=shows.map(([title,role],i)=>[0,1].map(side=>{
- const img=new Image();img.draggable=false;img.decoding="async";
- img.alt=title+(side?' · '+role:'');img.src='./images/'+i+side+'.webp';
- img.onerror=()=>{img.onerror=null;img.src='./images/'+i+(1-side)+'.webp';img.dataset.failed='1'};
+ const img=new Image();img.draggable=false;img.decoding='async';
+ const id=String(i)+side;
+ img.alt=title+(side?' · '+role:'');
+ img.dataset.key=id;
+ img.onerror=()=>{
+  if(img.dataset.retried)return;
+  img.dataset.retried='1';
+  img.src='./images/'+id+'.webp';
+ };
+ img.src=assets[id]||'./images/'+id+'.webp';
  const pos=[.5,i===2&&!side?.1:.5];
  img.style.objectPosition=pos.map(v=>v*100+'%').join(' ');
 
@@ -314,7 +322,31 @@ function compose(ids){
  }
  return canvas.toDataURL('image/png');
 }
-let selected=[];
+let selected=[],pending=0;
+async function ensureStill(i){
+ const img=images[i][1];
+ if(img.complete&&img.naturalWidth)return;
+ if(img.complete)img.src=assets[img.dataset.key]||'./images/'+i+'1.webp?retry='+Date.now();
+ await new Promise((resolve,reject)=>{
+  function done(){
+   clearTimeout(timer);
+   img.removeEventListener('load',done);
+   img.removeEventListener('error',fail);
+   if(img.naturalWidth)resolve();else reject(Error('missing still'));
+  }
+  function fail(){if(img.complete)done()}
+  const timer=setTimeout(done,5000);
+  img.addEventListener('load',done);img.addEventListener('error',fail);
+  if(img.complete)done();
+ });
+}
+function flushMessage(){
+ if(!pending)return;
+ clearTimeout(pending);pending=0;refreshPoster();
+}
+$('save').addEventListener('click',flushMessage);
+$('result').addEventListener('close',()=>{clearTimeout(pending);pending=0});
+
 function refreshPoster(){
  $('save').href=$('poster').src=compose(selected);
 }
@@ -324,7 +356,7 @@ function updateMessage(event){
  const chars=Array.from(wish.value).slice(0,25);
  if(wish.value!==chars.join(''))wish.value=chars.join('');
  $('limit').textContent=chars.length+'/25';
- refreshPoster();
+ clearTimeout(pending);pending=setTimeout(flushMessage,160);
 }
 for(const field of [$('signature'),$('wish')]){
  field.oninput=updateMessage;
@@ -335,11 +367,21 @@ $('summary').onclick=async()=>{
  if(!selected.length)return;
  $('summary').disabled=true;
  try{
-  await Promise.all(selected.map(i=>images[i][1].decode()));
-  if(selected.some(i=>images[i][1].dataset.failed))throw Error('missing image');
+  $('hint').textContent='';
+  await Promise.all(selected.map(ensureStill));
   refreshPoster();
   $('result').querySelector('p').textContent='也可以长按海报保存';
   $('result').showModal();
  }catch{$('hint').textContent='图片加载失败，请重试'}
  finally{$('summary').disabled=false}
 };
+
+if('serviceWorker' in navigator && location.protocol==='https:'){
+ window.addEventListener('load',async()=>{
+  try{
+   await navigator.serviceWorker.register('./sw.js');
+   const reg=await navigator.serviceWorker.ready;
+   reg.active?.postMessage('warm');
+  }catch{} // The embedded document also works without browser storage.
+ });
+}

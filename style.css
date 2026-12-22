@@ -71,3 +71,4 @@ dialog::backdrop{background:#030201b8;backdrop-filter:blur(12px)}
 #limit{font-size:12px;font-variant-numeric:tabular-nums;color:var(--gold)}
 .sign input{padding:8px 0}
 dialog{overflow:auto}
+.face img:not([src]),.face:not(.ready) img{color:transparent;font-size:0;opacity:0}.face:not(.ready){background:linear-gradient(130deg,#423526,#1b1712)}
