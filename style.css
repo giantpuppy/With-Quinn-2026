@@ -13,18 +13,24 @@ h1 svg{display:block;width:100%}
 header p{font-size:12px;text-transform:uppercase;font-weight:500;letter-spacing:.26em;color:#d4c2a7;margin:8px 0 0;padding-left:.26em}
 section{min-height:0;display:flex;position:relative}
 section:before{content:"";position:absolute;inset:6% 0;background:radial-gradient(ellipse 46% 14% at 50% 86%,#edb97124,transparent),radial-gradient(ellipse 53% 62% at 50% 50%,#f4ce9326,transparent)}
-#stage{width:100%;position:relative;overflow:hidden;touch-action:none;cursor:grab}
+#stage{width:100%;position:relative;overflow:hidden;touch-action:none;cursor:grab;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:contain}
 #stage:active{cursor:grabbing}
-#ring{position:absolute;left:50%;top:50%;transform-style:preserve-3d}
+#ring{will-change:transform;position:absolute;left:50%;top:50%;transform-style:preserve-3d}
 .tile,.sides{display:block;transform-style:preserve-3d}
 .tile{position:absolute;cursor:pointer}
 .sides{width:100%;height:100%;position:relative;pointer-events:none}
 .sides{transform:rotateY(0deg);transition:transform 860ms cubic-bezier(.3,0,.6,1)}
-.face{position:absolute;inset:0;overflow:hidden;border-radius:5.2%/3.9%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 0 0 1px #ffe6c12e,0 8px 24px #0006;pointer-events:none;filter:blur(var(--blur,0px))}
+.face{position:absolute;inset:0;overflow:hidden;border-radius:5.2%/3.9%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 0 0 1px #ffe6c12e,0 8px 24px #0006;pointer-events:none;transition:opacity .18s ease}
 .face+.face{transform:rotateY(180deg)}
-.face img{display:block;width:100%;height:100%;object-fit:cover;filter:blur(clamp(6px,2.3vw,11px)) saturate(1.1);transform:scale(1.16);transition:filter .45s ease,transform .45s ease}
+.face img,.face canvas{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none;pointer-events:none}
+.face canvas{opacity:0;transition:opacity .23s ease}
+.face.ready .fog{opacity:1}
+.lit .face.ready .fog{opacity:0}
+.tile[data-depth=side] .face{opacity:.735}
+.tile[data-depth=back] .face{opacity:.26}
+.lit:not([data-depth=front]) .face.ready .soft{opacity:1}
 .face:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,#fff7e932,#fffaf30b 48%,#e8cda322);box-shadow:inset 0 0 0 1px #fff5dd50,inset 0 0 18px #fff8e922;transition:opacity .42s}
-.lit .face img{filter:none;transform:none}
+
 .lit .face:after{opacity:0}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
@@ -60,7 +66,7 @@ dialog::backdrop{background:#030201b8;backdrop-filter:blur(12px)}
  #role{margin-top:1px}
  header p{margin-top:4px}
 }
-@media(prefers-reduced-motion:reduce){.sides,.face img,.face:after{transition:none}}
+@media(prefers-reduced-motion:reduce){.sides,.face,.face canvas,.face:after{transition:none}}
 
 #limit{font-size:12px;font-variant-numeric:tabular-nums;color:var(--gold)}
 .sign input{padding:8px 0}

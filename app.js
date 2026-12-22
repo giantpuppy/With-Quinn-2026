@@ -40,7 +40,7 @@ function persist(){
 }
 persist();
 const images=shows.map(([title,role],i)=>[0,1].map(side=>{
- const img=new Image();img.draggable=false;
+ const img=new Image();img.draggable=false;img.decoding="async";
  img.alt=title+(side?' · '+role:'');img.src='./images/'+i+side+'.webp';
  img.onerror=()=>{img.onerror=null;img.src='./images/'+i+(1-side)+'.webp';img.dataset.failed='1'};
  const pos=[.5,i===2&&!side?.1:.5];
@@ -50,13 +50,13 @@ const images=shows.map(([title,role],i)=>[0,1].map(side=>{
 }));
 const stage=$('stage'),ring=$('ring'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let offset=0,width,step,drag,frame,current=-1;
+let offset=0,width,step,drag=null,frame=0,current=-1;
 
 let reverse=false;
 function flipRing(){
  const front=Math.round(offset);
  if(offset!==front)move(front,200);
- else cancelAnimationFrame(frame);
+ else stopMotion();
  reverse=!reverse;
  stage.setAttribute('aria-pressed',String(reverse));
  stage.setAttribute('aria-label',reverse?'当前为剧照，轻点整环切换海报':'当前为海报，轻点整环切换剧照');
@@ -69,13 +69,42 @@ function flipRing(){
  });
 }
 stage.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)flipRing()}};
+// Only small, disposable previews are rasterized. Export always reads images[].
+function prepareFace(panel,img){
+ const fog=document.createElement('canvas');
+ const soft=document.createElement('canvas');
+ panel.append(img,soft,fog);
+ fog.className='fog';soft.className='soft';
+ function sample(){
+  if(!img.naturalWidth)return;
+  const w=img.naturalWidth,h=img.naturalHeight;
+  const sw=Math.min(w,h*.75),sh=sw*4/3;
+  const sy=(h-sh)*(parseFloat(img.style.objectPosition.split(' ')[1])||50)/100;
+  soft.width=60;soft.height=80;
+  const ctx=soft.getContext('2d');
+  if(!ctx)return;
+  ctx.drawImage(img,(w-sw)/2,sy,sw,sh,0,0,60,80);
+  // Blur once at thumbnail resolution, even on WebViews lacking canvas filters.
+  fog.width=24;fog.height=32;
+  const c=fog.getContext('2d');
+  if(!c)return;
+  let n=0;
+  for(let x=-4;x<=4;x+=2)for(let y=-4;y<=4;y+=2){
+   c.globalAlpha=1/(++n);
+   c.drawImage(soft,5+x,6+y,50,68,0,0,24,32);
+  }
+  panel.classList.add('ready');
+ }
+ if(img.complete&&img.naturalWidth)sample();
+ else img.addEventListener('load',sample,{once:true});
+}
 const tiles=images.map((pair,i)=>{
  const tile=document.createElement('div');tile.className='tile';
  const face=document.createElement('span');face.className='sides';
  pair.forEach((img,side)=>{
   const panel=document.createElement('span');
   panel.className='face';
-  panel.append(img);face.append(panel);
+  prepareFace(panel,img);face.append(panel);
  });
  tile.append(face);
  ring.append(tile);return tile;
@@ -83,28 +112,24 @@ const tiles=images.map((pair,i)=>{
 function resize(){
  width=Math.min(stage.clientWidth*.369,stage.clientHeight*.36,218);
  step=width*1.02;
- tiles.forEach(tile=>Object.assign(tile.style,{width:width+'px',height:width*4/3+'px',left:-width/2+'px',top:-width*2/3+'px'}));
+ const radius=N*step/(2*Math.PI);
+ stage.style.perspective=width*2.45+'px';
+ tiles.forEach((tile,i)=>Object.assign(tile.style,{
+  width:width+'px',height:width*4/3+'px',left:-width/2+'px',top:-width*2/3+'px',
+  transform:'rotateY('+i*360/N+'deg) translateZ('+radius+'px)'
+ }));
  draw();
 }
 function draw(){
-
- const R=N*step/(2*Math.PI);
- stage.style.perspective=width*2.45+'px';
+ // The whole track rotates as one layer. Never wrap individual angles mid-swipe.
+ ring.style.transform='rotateY('+(-offset*360/N)+'deg)';
  const index=mod(Math.round(offset));
- tiles.forEach((tile,i)=>{
-  const d=mod(i-offset+N/2)-N/2,a=d*2*Math.PI/N;
-  const depth=(1-Math.cos(a))/2;
-  tile.style.transform='rotateY('+a+'rad) translateZ('+R+'px)';
-  const distance=Math.abs(d);
-  const focus=Math.min(1,Math.max(0,(distance-.12)/.84));
-  const blur=focus*focus*(3-2*focus)*Math.min(2.2,width*.009)+depth*2;
-
-  for(const panel of tile.firstChild.children){
-   panel.style.setProperty('--blur',blur.toFixed(2)+'px');
-   panel.style.opacity=1-.72*depth-.13*focus;
-  }
- });
  if(index!==current){
+  tiles.forEach((tile,i)=>{
+   const distance=Math.abs(mod(i-index+N/2)-N/2);
+   const depth=distance<.5?'front':distance<1.5?'side':'back';
+   if(tile.dataset.depth!==depth)tile.dataset.depth=depth;
+  });
   current=index;
   $('name').textContent=shows[index][0];
   $('role').textContent=shows[index][1];
@@ -115,40 +140,80 @@ function paint(){
  tiles.forEach((tile,i)=>tile.classList.toggle('lit',count(i)>0));
 }
 paint();
-function move(end,ms=560){
- cancelAnimationFrame(frame);
- const start=performance.now(),from=offset;
+function stopMotion(){
+ if(frame)cancelAnimationFrame(frame);
+ frame=0;
+}
+function move(end,ms=320){
+ stopMotion();
+ const from=offset,start=performance.now();
+ if(reduce||Math.abs(end-from)<.001){offset=end;draw();return}
  function tick(now){
-  const t=reduce?1:Math.min(1,(now-start)/ms);
-  offset=from+(end-from)*(1-(1-t)**3);
+  const t=Math.min(1,Math.max(0,(now-start)/ms));
+  offset=end+(from-end)*(1-t)**3;
   draw();
-  if(t<1)frame=requestAnimationFrame(tick);
+  frame=t<1?requestAnimationFrame(tick):0;
  }
  frame=requestAnimationFrame(tick);
 }
 new ResizeObserver(resize).observe(stage);resize();
+stage.ondragstart=stage.oncontextmenu=e=>e.preventDefault();
 stage.onpointerdown=e=>{
- if(drag||e.button!==0)return;
- cancelAnimationFrame(frame);stage.setPointerCapture(e.pointerId);
- drag={id:e.pointerId,x:e.clientX,origin:e.clientX,t:e.timeStamp,v:0,moved:false};
+ if(drag||e.button!==0||!step)return;
+ const interrupted=!!frame;
+ stopMotion();
+ try{stage.setPointerCapture(e.pointerId)}catch{}
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,origin:e.clientX,start:offset,
+  t:e.timeStamp,down:e.timeStamp,v:0,moved:false,interrupted,vertical:false};
 };
+function track(e){
+ const dx=e.clientX-drag.origin;
+ const dy=e.clientY-drag.y;
+ if(!drag.moved){
+  if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
+  if(Math.abs(dy)>Math.abs(dx)){drag.vertical=true;return}
+  drag.moved=true;
+ }
+ const dt=e.timeStamp-drag.t;
+ if(dt>0){
+  const velocity=(e.clientX-drag.x)/Math.max(5,dt);
+  drag.v=dt>85?velocity:drag.v+(velocity-drag.v)*(1-Math.exp(-dt/28));
+  drag.x=e.clientX;drag.t=e.timeStamp;
+ }
+ offset=drag.start-dx/(step*1.55);
+}
 stage.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return;
- const dx=e.clientX-drag.x;offset-=dx/step;
- if(Math.abs(e.clientX-drag.origin)>5)drag.moved=true;
- drag.v=.35*drag.v+.65*dx/Math.max(8,e.timeStamp-drag.t);
- drag.x=e.clientX;drag.t=e.timeStamp;draw();
+ track(e);
+ if(drag.moved&&!frame)frame=requestAnimationFrame(()=>{frame=0;draw()});
 };
 stage.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return;
- const {moved,v,t}=drag;drag=null;
- if(!moved){flipRing();return}
- const glide=e.timeStamp-t<90?Math.max(-3,Math.min(3,v*260/step)):0;
- move(Math.round(offset-glide),Math.min(1100,460+Math.abs(glide)*180));
+ if(e.clientX!==drag.x||!drag.moved)track(e);
+ const {moved,v,t,down,interrupted,vertical,start}=drag;
+ drag=null;stopMotion();
+ if(!moved){
+  if(!vertical&&!interrupted&&e.timeStamp-down<420)flipRing();
+  else move(Math.round(offset),210);
+  return;
+ }
+ draw();
+ const glide=e.timeStamp-t<75?Math.max(-.72,Math.min(.72,v*115/(step*1.55))):0;
+ let target=Math.round(offset-glide);
+ // Short throws advance at most one station, even with noisy release velocity.
+ if(Math.abs(offset-start)<1)target=Math.max(Math.round(start)-1,Math.min(Math.round(start)+1,target));
+ move(target,180+Math.min(200,Math.abs(target-offset)*180));
 };
-stage.onpointercancel=()=>{drag=null;move(Math.round(offset))};
+function cancelDrag(e){
+ if(!drag||(e.pointerId!=null&&e.pointerId!==drag.id))return;
+ drag=null;move(Math.round(offset),210);
+}
+stage.onpointercancel=stage.onlostpointercapture=cancelDrag;
+window.addEventListener('blur',cancelDrag);
+window.addEventListener('pointerup',cancelDrag);
+window.addEventListener('pointercancel',cancelDrag);
 document.onkeydown=e=>{
- if(document.querySelector('dialog[open]')||e.target.tagName==='INPUT')return;
+ if(drag||document.querySelector('dialog[open]')||e.target.tagName==='INPUT')return;
  if(e.key==='ArrowLeft')move(Math.round(offset)-1);
  if(e.key==='ArrowRight')move(Math.round(offset)+1);
  if(e.key==='Enter'&&e.target===document.body)flipRing();
