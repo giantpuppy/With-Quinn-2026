@@ -14,6 +14,7 @@ async function restore(){
   if(version<9460||typeof api?.getStorage!=='function')return;
   const saved=JSON.parse((await api.getStorage({key})).data);
   if(dirty||document.querySelector('dialog[open]'))return;
+  migrate(saved);
   records.forEach((row,i)=>{for(const c in row)row[c]=Math.min(shows[i][2][c],Math.max(0,parseInt(saved?.[i]?.[c])||0))});
   persist(false);paint();renderCounts(current);
  }catch{}

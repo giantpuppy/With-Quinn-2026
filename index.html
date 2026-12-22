@@ -14,13 +14,10 @@
 <div class="row"><button id="prev" aria-label="上一张">‹</button><div aria-live="polite"><small id="page"></small><h2 id="name"></h2><p id="role"></p></div><button id="next" aria-label="下一张">›</button></div>
 <div id="counts"></div>
 <p id="hint">左右滑动 · 轻点翻面 · 记录场次点亮卡片</p>
-<button class="primary" id="summary">我的年度观演</button>
+<button class="primary" id="summary">生成海报</button>
 </footer>
 </main>
-<dialog id="report"><button class="close" aria-label="返回">×</button>
-<h2>我的年度观演</h2><p id="total"></p><div id="list"></div>
-<button class="primary" id="make">生成纪念海报</button></dialog>
-<dialog id="result"><button class="close" aria-label="返回">×</button>
-<img id="poster" alt="我的年度观演纪念海报"><p>也可以长按海报保存</p>
+<dialog id="result" aria-label="年度海报"><button class="close" aria-label="返回">×</button>
+<img id="poster" alt="我的年度观演纪念海报"><label class="sign">署名<input id="signature" maxlength="16" placeholder="填写昵称（选填）" autocomplete="off"></label><p aria-live="polite">也可以长按海报保存</p>
 <a class="primary" download="With-Quinn-2026.png" id="save">保存图片</a></dialog>
 <script src="app.js"></script></html>

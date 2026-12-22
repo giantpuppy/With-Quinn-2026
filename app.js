@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const shows=[
  ['花木兰','花木兰',{西安:2},[.5,.78]],
  ['赵氏孤儿','程妻',{上海:1},[.5,.34]],
- ['雌雄','沈不疑',{北京:4},[.40,.5]],
+ ['雌雄','沈不疑',{北京:2,上海:2},[.40,.5]],
  ['风声','李宁玉',{上海:15,北京:6},[.48,.5]],
  ['美拉德前滩音乐节','苗梦初',{上海:1},[.5,.36]],
  ['爵妙人生','苗梦初',{上海:1},[.5,.08]],
@@ -12,6 +12,15 @@ const shows=[
 const key='with-quinn-2026-v1',N=shows.length,mod=n=>((n%N)+N)%N;
 let data;
 try{data=JSON.parse(localStorage.getItem(key))}catch{}
+function migrate(saved){
+ const old=saved?.[2];
+ if(old&&old.上海===undefined&&old.北京>0){
+  const total=Math.min(4,Number(old.北京));
+  old.北京=Math.min(2,total);old.上海=total-old.北京;
+  if(total<4)$('hint').textContent='《雌雄》已拆分京沪场次，请核对两地记录';
+ }
+}
+migrate(data);
 const records=shows.map(([, ,limits],i)=>Object.fromEntries(Object.entries(limits).map(([c,max])=>[c,Math.min(max,Math.max(0,parseInt(data?.[i]?.[c])||0))])));
 const count=i=>Object.values(records[i]).reduce((a,b)=>a+b,0);
 function totals(){
@@ -21,7 +30,8 @@ function totals(){
 }
 function persist(){
  try{localStorage.setItem(key,JSON.stringify(records))}catch{}
- const [sum]=totals();$('summary').textContent='我的年度观演'+(sum?' · '+sum+' 场':'');
+ const [sum]=totals();$('summary').disabled=!sum;
+ $('summary').textContent='生成海报'+(sum?' · '+sum+' 场':'');
 }
 persist();
 const images=shows.map(([title,role,,focus],i)=>[0,1].map(side=>{
@@ -82,7 +92,7 @@ function draw(){
   current=index;
   $('name').textContent=shows[index][0];
   $('page').textContent='0'+(index+1)+' / 07';
-  $('role').textContent=shows[index][1];
+  $('role').textContent=shows[index][1]+'  ·  共 '+Object.values(shows[index][2]).reduce((a,b)=>a+b,0)+' 场';
   renderCounts(index);
  }
 }
@@ -139,68 +149,90 @@ function renderCounts(i){
  $('counts').replaceChildren();
  for(const [city,max] of Object.entries(limits)){
   const row=document.createElement('div');row.className='counter';
-  row.innerHTML='<span>'+city+' · 观演场次</span><button aria-label="减少'+city+'场次">−</button><input inputmode="numeric" aria-label="'+city+'场次"><button aria-label="增加'+city+'场次">+</button>';
+  row.innerHTML='<span>'+city+' <em>共 '+max+' 场</em></span><button aria-label="减少'+city+'场次">−</button><input inputmode="numeric" aria-label="'+city+'场次"><button aria-label="增加'+city+'场次">+</button>';
   const [,minus,input,plus]=row.children;
   function set(n,blank=false){
    const x=records[i][city]=Math.max(0,Math.min(max,Math.trunc(+n)||0));
-   input.value=blank?'':x;minus.disabled=!x;plus.disabled=x===max;persist();paint();
+   if(i===2)$('hint').textContent='左右滑动 · 轻点翻面 · 记录场次点亮卡片';input.value=blank?'':x;minus.disabled=!x;plus.disabled=x===max;persist();paint();
   }
   input.onfocus=()=>input.select();input.oninput=()=>set(input.value,input.value==='');
   input.onblur=()=>set(input.value);minus.onclick=()=>set(records[i][city]-1);plus.onclick=()=>set(records[i][city]+1);
   input.value=records[i][city];minus.disabled=!records[i][city];plus.disabled=records[i][city]===max;$('counts').append(row);
  }
 }
-function report(){
- const [sum,cities,works]=totals();
- $('total').textContent=sum?sum+' 场演出 · '+cities+' 座城市 · '+works+' 部作品':'点选作品，回到圆环填写场次';
- $('list').replaceChildren();$('make').disabled=!sum;
- shows.forEach(([title],i)=>{
-  const b=document.createElement('button');b.className='entry';
-  b.innerHTML='<img alt="" src="'+images[i][1].src+'"><span>'+title+'</span><b>'+(count(i)?count(i)+' 场':'添加')+'</b><i class="'+(count(i)?'checked':'')+'">✓</i>';
-  b.onclick=()=>{$('report').close();move(offset+mod(i-offset+3.5)-3.5);};$('list').append(b);
- });
-}
-$('summary').onclick=()=>{report();$('report').showModal()};
+// Poster coordinates are in pixels on a 3:4 canvas.
 function compose(ids){
  const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1600;
  const ctx=canvas.getContext('2d'),[sum,cities,works]=totals();
- const ink='#19191b',gray='#66666d';
- ctx.fillStyle='#faf9f6';ctx.fillRect(0,0,1200,1600);
- function text(s,x,y,size,weight=500,color=ink,align='left'){
-  ctx.fillStyle=color;ctx.font=weight+' '+size+'px Arial,"PingFang SC",sans-serif';ctx.textAlign=align;ctx.fillText(s,x,y);
+ const ink='#151518',gray='#67686f',white='#fff';
+ function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+ function text(s,x,y,size,weight=500,color=ink,align='left',limit=1080){
+  ctx.fillStyle=color;ctx.font=weight+' '+size+'px "Helvetica Neue",Arial,"PingFang SC",sans-serif';
+  ctx.textAlign=align;ctx.fillText(s,x,y,limit);
  }
- text('With Quinn',60,126,94,700);text('2026',1140,126,94,700,ink,'right');
- text('A YEAR ON STAGE',64,188,27,600,gray);text('我的年度观演手记',1138,188,28,500,gray,'right');
- ctx.fillRect(60,226,1080,2);
- text('这一年，我和苗梦初相遇了 '+sum+' 次',60,323,56,600);
- text('一起走过了 '+cities+' 座城市，见证了 '+works+' 部作品的现场。',62,391,35,400,gray);
- const rows=works<4?[works]:[Math.floor(works/2),Math.ceil(works/2)];
- let k=0,y=463;
- for(const n of rows){
-  const height=rows.length===1?964:463,w=Math.min((1080-(n-1)*20)/n,(height-85)*.75),h=w*4/3;
-  for(let j=0;j<n;j++){
-   const i=ids[k++],img=images[i][1],[title,role,,[fx,fy]]=shows[i];
-   const x=(1200-n*w-(n-1)*20)/2+j*(w+20),top=y+(height-85-h)/2;
-   const sw=Math.min(img.naturalWidth,img.naturalHeight*.75)*(i===1?.88:1),sh=sw*4/3;
-   ctx.save();ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,top,w,h,16);else ctx.rect(x,top,w,h);ctx.clip();
-   ctx.drawImage(img,(img.naturalWidth-sw)*fx,(img.naturalHeight-sh)*fy,sw,sh,x,top,w,h);ctx.restore();
-   text(title,x,top+h+37,Math.min(32,Math.floor(w/title.length)),600);
-   text(role+'  ·  '+count(i)+' 场',x,top+h+73,25,400,gray);
-  }
-  y+=rows.length===1?height:height+34;
+ rect(0,0,1200,1600,white);
+ text('With Quinn',52,141,124,700);text('2026',1148,141,115,700,ink,'right');
+ text('A  Y E A R  O N  S T A G E',59,209,27,600,gray);
+ text('苗梦初   /   年度观演手记',1142,209,30,500,gray,'right');
+ const layouts=[
+  [],[[0,0,1088,954]],
+  [[0,0,537,954],[551,0,537,954]],
+  [[0,0,708,954],[722,0,366,470],[722,484,366,470]]
+ ];
+ let cells=layouts[works];
+ if(!cells){
+  cells=[];
+  [Math.floor(works/2),Math.ceil(works/2)].forEach((n,row)=>{
+   const w=(1088-14*(n-1))/n;
+   for(let col=0;col<n;col++)cells.push([col*(w+14),row*484,w,470]);
+  });
  }
- ctx.fillStyle='#bbb9b4';ctx.fillRect(60,1485,1080,2);
- text('苗梦初  /  2026',60,1550,28,500);text('WITH QUINN',1140,1550,26,600,gray,'right');
+ ids.forEach((i,k)=>{
+  const [left,top,w,h]=cells[k],x=left+56,y=top+257;
+  const img=images[i][1],[title,role,,[fx,fy]]=shows[i];
+  const iw=img.naturalWidth,ih=img.naturalHeight;
+  const scale=Math.min(iw*(i===1?.88:1)/w,ih*(i===1?.92:1)/h);
+  const sw=w*scale,sh=h*scale;
+  const xFocus=[.46,.52,.445,.49,.46,.58,.81][i];
+  const sx=Math.max(0,Math.min(iw-sw,iw*xFocus-sw/2));
+  const sy=(ih-sh)*(i===3?.02:i===2?.16:i===6?.08:fy);
+  ctx.save();ctx.beginPath();
+  if(ctx.roundRect)ctx.roundRect(x,y,w,h,18);else ctx.rect(x,y,w,h);
+  ctx.clip();ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+  const bottom=y+h,fade=ctx.createLinearGradient(0,bottom-Math.min(310,h*.45),0,bottom);
+  fade.addColorStop(0,'rgba(0,0,0,0)');fade.addColorStop(1,'rgba(0,0,0,.85)');
+  rect(x,y,w,h,fade);
+  const bigger=h>500,pad=bigger?32:19;
+  text(title,x+pad,bottom-(bigger?83:59),bigger?51:34,600,white,'left',w-2*pad);
+  text(role+'  /  '+count(i)+' 场',x+pad,bottom-(bigger?34:20),bigger?32:25,500,white,'left',w-2*pad);
+  ctx.restore();
+ });
+ text('这一年，我和苗梦初相遇了 '+sum+' 次',54,1324,61,600);
+ text('一起走过 '+cities+' 座城市，见证 '+works+' 部作品的现场。',57,1395,40,400,gray);
+ rect(56,1453,1088,2,'#c9c9cc');
+ const signature=$('signature').value.trim();
+ text(signature||'我的观演手记',56,1541,signature?44:36,600,ink,'left',740);
+ text('WITH QUINN   /   26',1144,1538,28,600,gray,'right',340);
  return canvas.toDataURL('image/png');
 }
-$('make').onclick=async()=>{
- const ids=shows.map((_,i)=>i).filter(count);
- if(!ids.length)return;
- $('make').disabled=true;
+let selected=[];
+function refreshPoster(){
+ $('save').href=$('poster').src=compose(selected);
+}
+$('signature').oninput=()=>{
+ refreshPoster();
+ $('result').querySelector('p').textContent='署名已同步至海报';
+};
+$('summary').onclick=async()=>{
+ selected=shows.map((_,i)=>i).filter(count);
+ if(!selected.length)return;
+ $('summary').disabled=true;
  try{
-  await Promise.all(ids.map(i=>images[i][1].decode()));if(ids.some(i=>images[i][1].dataset.failed))throw Error('missing image');
-  $('save').href=$('poster').src=compose(ids);
+  await Promise.all(selected.map(i=>images[i][1].decode()));
+  if(selected.some(i=>images[i][1].dataset.failed))throw Error('missing image');
+  refreshPoster();
+  $('result').querySelector('p').textContent='也可以长按海报保存';
   $('result').showModal();
- }catch{$('total').textContent='图片加载失败，请重试'}
- finally{$('make').disabled=false}
+ }catch{$('hint').textContent='图片加载失败，请重试'}
+ finally{$('summary').disabled=false}
 };
