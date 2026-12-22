@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>With Quinn 2026 · 苗梦初年度舞台回顾</title>
+<link rel="stylesheet" href="style.css">
+<main>
+<header>With Quinn<h1>2026</h1><p>A Year on Stage</p></header>
+<section aria-label="舞台收藏册">
+<div id="stage"><div id="ring"></div></div>
+<nav><button id="outer" aria-pressed="true">海报</button><button id="inner" aria-pressed="false">剧照</button></nav>
+</section>
+<footer>
+<div class="row"><button id="prev" aria-label="上一张">‹</button><div><small id="page"></small><h2 id="name"></h2></div><button id="next" aria-label="下一张">›</button></div>
+<p>左右滑动旋转 · 轻点卡片记录场次</p>
+<button class="primary" id="summary">我的年度观演</button>
+</footer>
+</main>
+<dialog id="detail"><button class="close" aria-label="返回">×</button>
+<button id="flip" aria-label="翻面"><span id="card"></span></button>
+<p>轻点图片翻面</p><h2 id="work"></h2><p id="role"></p>
+<div id="counts"></div><button class="primary" id="done">完成</button></dialog>
+<dialog id="report"><button class="close" aria-label="返回">×</button>
+<h2>我的年度观演</h2><p id="total"></p><div id="list"></div>
+<button class="primary" id="make">生成纪念海报</button></dialog>
+<dialog id="result"><button class="close" aria-label="返回">×</button>
+<img id="poster" alt="我的年度观演纪念海报"><p>也可以长按海报保存</p>
+<a class="primary" download="With-Quinn-2026.png" id="save">保存图片</a></dialog>
+<script src="app.js"></script></html>
