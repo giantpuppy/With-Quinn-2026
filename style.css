@@ -70,3 +70,6 @@ h2{font-size:19px}
 .sign input{background:#f4f4f6;border:0;border-radius:12px;padding:10px 12px;flex:1;min-width:0;text-align:left}
 #result .primary{margin-top:8px}
 #result .close{top:6px;right:7px;width:30px;height:30px}
+.orbit{position:absolute;border:1px solid rgba(77,82,94,.23);border-radius:50%;transform:rotateX(90deg) scale(.78);pointer-events:none}
+#stage:focus-visible{outline:2px solid #aaa;outline-offset:-3px}
+.sides{transition:none}

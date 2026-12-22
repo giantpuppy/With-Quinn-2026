@@ -46,43 +46,59 @@ const images=shows.map(([title,role,,focus],i)=>[0,1].map(side=>{
 const stage=$('stage'),ring=$('ring'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let offset=0,width,step,drag,frame,current=-1;
-const flipped=shows.map(()=>false);
-function flip(i){
- flipped[i]=!flipped[i];
- const face=tiles[i].firstChild;
- face.style.transform='rotateY('+(flipped[i]?180:0)+'deg)';
- tiles[i].setAttribute('aria-pressed',String(flipped[i]));
-}
 
+let reverse=false,turn=0,turnFrame;
+const direction=()=>reverse?-1:1;
+const track=document.createElement('div');
+track.className='orbit';
+ring.append(track);
+function flipRing(){
+ cancelAnimationFrame(turnFrame);
+ move(Math.round(offset),200);
+ reverse=!reverse;
+ stage.setAttribute('aria-pressed',String(reverse));
+ stage.setAttribute('aria-label',reverse?'当前为剧照，轻点整环切换海报':'当前为海报，轻点整环切换剧照');
+ const start=performance.now(),from=turn,to=Number(reverse);
+ function animate(now){
+  const t=reduce?1:Math.min(1,(now-start)/Math.max(220,880*Math.abs(to-from)));
+  turn=from+(to-from)*(.5-.5*Math.cos(t*Math.PI));
+  draw();
+  if(t<1)turnFrame=requestAnimationFrame(animate);
+ }
+ turnFrame=requestAnimationFrame(animate);
+}
+stage.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)flipRing()}};
 const tiles=images.map(pair=>{
  const tile=document.createElement('div');tile.className='tile';
  const face=document.createElement('span');face.className='sides';
  face.append(...pair);tile.append(face);
- tile.setAttribute('role','button');tile.setAttribute('aria-label',pair[0].alt+' 翻面');
- tile.setAttribute('aria-pressed','false');
- tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip(current)}};
  ring.append(tile);return tile;
 });
 function resize(){
- width=Math.min(stage.clientWidth*.382,stage.clientHeight*.53,300);
- step=width*1.18;
+ width=Math.min(stage.clientWidth*.31,stage.clientHeight*.331,300);
+ step=width*1.30;
  tiles.forEach(tile=>Object.assign(tile.style,{width:width+'px',height:width*4/3+'px',left:-width/2+'px',top:-width*2/3+'px'}));
  draw();
 }
 function draw(){
 
  const R=N*step/(2*Math.PI);
- stage.style.perspective=width*5.4+'px';
+ // The seven stations belong to one tilted circle. A half turn on
+ // both axes keeps the selected station in front and reverses the order.
+ const half=turn*Math.PI;
+ stage.style.perspective=width*7+'px';
+ const scale=1-.23*Math.sin(half);
+ ring.style.transform='translateY('+(-width*.19)+'px) scale3d('+scale+','+scale+','+scale+') rotateX('+(half-.568)+'rad) rotateY('+half+'rad)';
+ Object.assign(track.style,{width:R*2+'px',height:R*2+'px',left:-R+'px',top:-R+'px'});
  const index=mod(Math.round(offset));
  tiles.forEach((tile,i)=>{
   const d=mod(i-offset+N/2)-N/2,a=d*2*Math.PI/N;
   const depth=(1-Math.cos(a))/2;
-  const x=R*Math.sin(a),z=-2*R*depth;
-  tile.style.transform='translate3d('+x+'px,'+width*(.215-depth*.9)+'px,'+z+'px) rotateY('+a+'rad)';
+  tile.style.transform='rotateY('+a+'rad) translateZ('+R+'px) rotateX('+(half+.41*Math.cos(half)*Math.max(0,Math.cos(a)))+'rad)';
   const distance=Math.abs(d);
   const focus=Math.min(1,Math.max(0,(distance-.12)/.84));
   const blur=focus*focus*(3-2*focus)*Math.min(5,width*.023)+depth*2;
-  tile.tabIndex=i===index?0:-1;
+
   for(const img of tile.firstChild.children){
    img.style.setProperty('--blur',blur.toFixed(2)+'px');
    img.style.opacity=1-.52*depth;
@@ -112,33 +128,33 @@ function move(end,ms=560){
  frame=requestAnimationFrame(tick);
 }
 new ResizeObserver(resize).observe(stage);resize();
-$('prev').onclick=()=>move(Math.round(offset)-1);
-$('next').onclick=()=>move(Math.round(offset)+1);
+$('prev').onclick=()=>move(Math.round(offset)-direction());
+$('next').onclick=()=>move(Math.round(offset)+direction());
 stage.onpointerdown=e=>{
  if(drag||e.button!==0)return;
  cancelAnimationFrame(frame);stage.setPointerCapture(e.pointerId);
- drag={id:e.pointerId,x:e.clientX,origin:e.clientX,t:e.timeStamp,v:0,i:tiles.indexOf(e.target.closest('.tile')),moved:false};
+ drag={id:e.pointerId,x:e.clientX,origin:e.clientX,t:e.timeStamp,v:0,moved:false};
 };
 stage.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return;
- const dx=e.clientX-drag.x;offset-=dx/step;
+ const dx=e.clientX-drag.x;offset-=direction()*dx/step;
  if(Math.abs(e.clientX-drag.origin)>5)drag.moved=true;
  drag.v=.35*drag.v+.65*dx/Math.max(8,e.timeStamp-drag.t);
  drag.x=e.clientX;drag.t=e.timeStamp;draw();
 };
 stage.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return;
- const {i,moved,v,t}=drag;drag=null;
- if(!moved){const pick=i<0?current:i;move(offset+mod(pick-offset+3.5)-3.5);flip(pick);return}
+ const {moved,v,t}=drag;drag=null;
+ if(!moved){flipRing();return}
  const glide=e.timeStamp-t<90?Math.max(-3,Math.min(3,v*260/step)):0;
- move(Math.round(offset-glide),Math.min(1100,460+Math.abs(glide)*180));
+ move(Math.round(offset-direction()*glide),Math.min(1100,460+Math.abs(glide)*180));
 };
 stage.onpointercancel=()=>{drag=null;move(Math.round(offset))};
 document.onkeydown=e=>{
  if(document.querySelector('dialog[open]')||e.target.tagName==='INPUT')return;
  if(e.key==='ArrowLeft')$('prev').click();
  if(e.key==='ArrowRight')$('next').click();
- if(e.key==='Enter'&&e.target===document.body)flip(current);
+ if(e.key==='Enter'&&e.target===document.body)flipRing();
 };
 for(const dialog of document.querySelectorAll('dialog')){
  dialog.querySelector('.close').onclick=()=>dialog.close();
@@ -153,7 +169,7 @@ function renderCounts(i){
   const [,minus,input,plus]=row.children;
   function set(n,blank=false){
    const x=records[i][city]=Math.max(0,Math.min(max,Math.trunc(+n)||0));
-   if(i===2)$('hint').textContent='左右滑动 · 轻点翻面 · 记录场次点亮卡片';input.value=blank?'':x;minus.disabled=!x;plus.disabled=x===max;persist();paint();
+   if(i===2)$('hint').textContent='左右滑动 · 轻点整环翻面 · 记录场次点亮卡片';input.value=blank?'':x;minus.disabled=!x;plus.disabled=x===max;persist();paint();
   }
   input.onfocus=()=>input.select();input.oninput=()=>set(input.value,input.value==='');
   input.onblur=()=>set(input.value);minus.onclick=()=>set(records[i][city]-1);plus.onclick=()=>set(records[i][city]+1);
