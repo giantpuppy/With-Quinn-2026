@@ -2,13 +2,13 @@
 const $=id=>document.getElementById(id);
 // 2026 MMDD dates from the annual record. June 25 and 28 follow the Shanghai cast sheet.
 const schedule=[
- ["花木兰", "花木兰", {"西安": ["0313", "0314"]}],
- ["赵氏孤儿", "程妻", {"上海": ["0530"]}],
- ["雌雄", "沈不疑", {"北京": ["0613", "1213"], "上海": ["0625", "0628"]}],
- ["风声", "李宁玉", {"上海": ["0904", "0913", "0914", "0916", "0918", "0919", "0921", "0923", "0924", "0925", "0926", "0929", "1001", "1003", "1004"], "北京": ["1025", "1028", "1101", "1103", "1104", "1108"]}],
- ["美拉德音乐节", "苗梦初", {"上海": ["1106"]}],
- ["爵妙人生", "苗梦初", {"上海": ["1128"]}],
- ["嫌疑人X的献身", "花冈靖子", {"上海": ["1220", "1224"]}]
+ ["《花木兰》", "花木兰", {"西安": ["0313", "0314"]}],
+ ["《赵氏孤儿》", "程妻", {"上海": ["0530"]}],
+ ["《雌雄》", "沈不疑", {"北京": ["0613", "1213"], "上海": ["0625", "0628"]}],
+ ["《风声》", "李宁玉", {"上海": ["0904", "0913", "0914", "0916", "0918", "0919", "0921", "0923", "0924", "0925", "0926", "0929", "1001", "1003", "1004"], "北京": ["1025", "1028", "1101", "1103", "1104", "1108"]}],
+ ["美拉德·音乐节", "苗梦初", {"上海": ["1106"]}],
+ ["爵妙人生·音乐会", "苗梦初", {"上海": ["1128"]}],
+ ["《嫌疑人X的献身》", "花冈靖子", {"上海": ["1220", "1224"]}]
 ];
 const shows=schedule.map(([title,role,dates])=>[title,role,Object.fromEntries(
  Object.entries(dates).map(([city,days])=>[city,days.length])
@@ -36,7 +36,7 @@ function totals(){
 function persist(){
  try{localStorage.setItem(key,JSON.stringify(records))}catch{}
  const [sum]=totals();$('summary').disabled=!sum;
- $('progress').textContent='全年排期 '+annualTotal+' 场   ·   我看了 '+sum+' 场';
+ $('progress').textContent=sum+'/'+annualTotal;
 }
 persist();
 const images=shows.map(([title,role],i)=>[0,1].map(side=>{
@@ -74,22 +74,22 @@ const tiles=images.map((pair,i)=>{
  const face=document.createElement('span');face.className='sides';
  pair.forEach((img,side)=>{
   const panel=document.createElement('span');
-  panel.className=i===1&&side?'face zhao':'face';
+  panel.className='face';
   panel.append(img);face.append(panel);
  });
  tile.append(face);
  ring.append(tile);return tile;
 });
 function resize(){
- width=Math.min(stage.clientWidth*.568,stage.clientHeight*.552,320);
- step=width*1.135;
+ width=Math.min(stage.clientWidth*.342,stage.clientHeight*.435,270);
+ step=width*1.06;
  tiles.forEach(tile=>Object.assign(tile.style,{width:width+'px',height:width*4/3+'px',left:-width/2+'px',top:-width*2/3+'px'}));
  draw();
 }
 function draw(){
 
  const R=N*step/(2*Math.PI);
- stage.style.perspective=width*7+'px';
+ stage.style.perspective=width*3.6+'px';
  const index=mod(Math.round(offset));
  tiles.forEach((tile,i)=>{
   const d=mod(i-offset+N/2)-N/2,a=d*2*Math.PI/N;
@@ -97,7 +97,7 @@ function draw(){
   tile.style.transform='rotateY('+a+'rad) translateZ('+R+'px)';
   const distance=Math.abs(d);
   const focus=Math.min(1,Math.max(0,(distance-.12)/.84));
-  const blur=focus*focus*(3-2*focus)*Math.min(5,width*.023)+depth*2;
+  const blur=focus*focus*(3-2*focus)*Math.min(2.2,width*.009)+depth*2;
 
   for(const panel of tile.firstChild.children){
    panel.style.setProperty('--blur',blur.toFixed(2)+'px');
@@ -107,8 +107,7 @@ function draw(){
  if(index!==current){
   current=index;
   $('name').textContent=shows[index][0];
-  $('page').textContent='0'+(index+1)+' / 07';
-  $('role').textContent=shows[index][1]+'  ·  共 '+Object.values(shows[index][2]).reduce((a,b)=>a+b,0)+' 场';
+  $('role').textContent=shows[index][1];
   renderCounts(index);
  }
 }
@@ -128,8 +127,6 @@ function move(end,ms=560){
  frame=requestAnimationFrame(tick);
 }
 new ResizeObserver(resize).observe(stage);resize();
-$('prev').onclick=()=>move(Math.round(offset)-1);
-$('next').onclick=()=>move(Math.round(offset)+1);
 stage.onpointerdown=e=>{
  if(drag||e.button!==0)return;
  cancelAnimationFrame(frame);stage.setPointerCapture(e.pointerId);
@@ -152,8 +149,8 @@ stage.onpointerup=e=>{
 stage.onpointercancel=()=>{drag=null;move(Math.round(offset))};
 document.onkeydown=e=>{
  if(document.querySelector('dialog[open]')||e.target.tagName==='INPUT')return;
- if(e.key==='ArrowLeft')$('prev').click();
- if(e.key==='ArrowRight')$('next').click();
+ if(e.key==='ArrowLeft')move(Math.round(offset)-1);
+ if(e.key==='ArrowRight')move(Math.round(offset)+1);
  if(e.key==='Enter'&&e.target===document.body)flipRing();
 };
 for(const dialog of document.querySelectorAll('dialog')){
@@ -165,11 +162,11 @@ function renderCounts(i){
  $('counts').replaceChildren();
  for(const [city,max] of Object.entries(limits)){
   const row=document.createElement('div');row.className='counter';
-  row.innerHTML='<span>'+city+' <em>共 '+max+' 场</em></span><button aria-label="减少'+city+'场次">−</button><input inputmode="numeric" aria-label="'+city+'场次"><button aria-label="增加'+city+'场次">+</button>';
-  const [,minus,input,plus]=row.children;
+  row.innerHTML='<span>'+city+'</span><button aria-label="减少'+city+'场次">−</button><input inputmode="numeric" aria-label="'+city+'场次，共'+max+'场"><em>/'+max+'</em><button aria-label="增加'+city+'场次">+</button>';
+  const [,minus,input,,plus]=row.children;
   function set(n,blank=false){
    const x=records[i][city]=Math.max(0,Math.min(max,Math.trunc(+n)||0));
-   if(i===2)$('hint').textContent='左右滑动 · 轻点整环翻面 · 记录场次点亮卡片';input.value=blank?'':x;minus.disabled=!x;plus.disabled=x===max;persist();paint();
+   if(i===2)$('hint').textContent='';input.value=blank?'':x;minus.disabled=!x;plus.disabled=x===max;persist();paint();
   }
   input.onfocus=()=>input.select();input.oninput=()=>set(input.value,input.value==='');
   input.onblur=()=>set(input.value);minus.onclick=()=>set(records[i][city]-1);plus.onclick=()=>set(records[i][city]+1);
